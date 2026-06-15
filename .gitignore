@@ -1,0 +1,15 @@
+# Secrets - ne jamais publier
+.env
+
+# Base de donnees locale
+listings.db
+
+# Environnement Python
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+
+# Fichiers systeme
+.DS_Store
+Thumbs.db

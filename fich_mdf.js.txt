@@ -1,0 +1,872 @@
+var BTN = {
+    
+    'DEMARRAGE': {
+        buttons: {
+
+            cancel: {
+                label: 'Abandonner',
+                className: 'btn-default',
+                align: 'left',
+                toggle: 'tooltip',
+                placement: 'top',
+                title: 'Abandonner votre saisie',
+                callback: function() {
+                    form_cancelDraft();
+                }
+            },
+
+            save: {
+                label: 'Sauvegarder',
+                className: 'btn-default',
+                align: 'center',
+                toggle: 'tooltip',
+                placement: 'top',
+                title: 'Sauvegarder votre saisie',
+                callback: function() {
+                    form_saveDraft();
+                }
+            },
+
+
+            next: {
+                label: 'Suivant',
+                className: 'btn-primary',
+                align: 'right',
+                toggle: 'tooltip',
+                placement: 'top',
+                title: 'Détails de votre demande',
+                callback: function() {
+                    if (!DEMARRAGE_checkData()) {
+                        form_displayAlert({
+                            type: 'error',
+                            title: 'Données obligatoires manquantes',
+                            message: 'Veuillez saisir toutes les données dans le formulaire'
+                        });
+                    } else {
+                        form_switchPage('DECLARATION');
+                    }
+                }
+            }
+        }
+    },
+    'DECLARATION': {
+        buttons: {
+
+            cancel: {
+                label: 'Abandonner',
+                className: 'btn-default',
+                align: 'left',
+                toggle: 'tooltip',
+                placement: 'top',
+                title: 'Abandonner votre saisie',
+                callback: function() {
+                    form_cancelDraft();
+                }
+            },
+
+            save: {
+                label: 'Sauvegarder',
+                className: 'btn-default',
+                align: 'center',
+                toggle: 'tooltip',
+                placement: 'top',
+                title: 'Sauvegarder votre saisie',
+                callback: function() {
+                    form_saveDraft();
+                }
+            },
+
+
+            next: {
+                label: 'Suivant',
+                className: 'btn-primary',
+                align: 'right',
+                toggle: 'tooltip',
+                placement: 'top',
+                title: 'Détails de votre demande',
+                callback: function() {
+                    if (!DECLARATION_checkData()) {
+                        form_displayAlert({
+                            type: 'error',
+                            title: 'Données obligatoires manquantes',
+                            message: 'Veuillez saisir toutes les données dans le formulaire'
+                        });
+                    } else {
+                        form_switchPage('VALIDATION');
+                    }
+                }
+            }
+        }
+    }
+}
+
+var schengenEtAssimiles = [
+    'Allemagne','Autriche','Belgique','Bulgarie','Croatie','Danemark','Espagne',
+    'Estonie','Finlande','France','Grèce','Hongrie','Islande','Italie','Lettonie',
+    'Liechtenstein','Lituanie','Luxembourg','Malte','Norvège','Pays-Bas','Pologne',
+    'Portugal','Roumanie','Tchèque République','Slovaquie','Slovénie','Suède','Suisse'
+];
+
+function updatePaysEuropeFlag() {
+    try {
+        var paysSel = (gfxVal(type_pays) || '').split(';').map(p => p.trim()).filter(Boolean);
+        var locVal = gfxVal('CYU.TAB.LOCALISATION') || '';
+        try {
+            var parsed = JSON.parse(locVal);
+            if (Array.isArray(parsed)) parsed.forEach(r => { if(r && r.PAYS) paysSel.push(String(r.PAYS).trim()); });
+        } catch {
+            paysSel = paysSel.concat(locVal.split(/[,;\n]+/).map(p => p.trim()).filter(Boolean));
+        }
+        var hasEurope = paysSel.some(p => schengenEtAssimiles.includes(p));
+        gfxVal('CYU.BLN.PAYS_EUROPE', hasEurope ? 'true' : 'false');
+        console.log('[updatePaysEuropeFlag] paysSel=', paysSel, ' -> CYU.BLN.PAYS_EUROPE=', hasEurope);
+        return hasEurope;
+    } catch (ex) {
+        console.log('updatePaysEuropeFlag error: ' + ex);
+        return false;
+    }
+}
+
+function updateVisiteMedicaleVisibility() {
+    try {
+        // récupérer les pays sélectionnés
+        var pays = (gfxVal(type_pays) || '')
+            .split(';')
+            .map(p => p.trim().toLowerCase())
+            .filter(Boolean);
+
+        // normaliser schengen
+        var schengenLower = schengenEtAssimiles.map(p => p.toLowerCase());
+
+        // montrer la visite médicale si AU MOINS un pays n’est pas dans Schengen
+        var horsSchengen = pays.some(p => !schengenLower.includes(p));
+
+        if (horsSchengen) {
+            $('#ligneVisiteMedicale').show();
+        } else {
+            $('#ligneVisiteMedicale').hide();
+            try { gfxVal(visite_medicale, ''); } catch(e) {}
+        }
+    } catch(e) {
+        console.log('updateVisiteMedicaleVisibility error:', e);
+    }
+}
+
+
+function updateTypeActiviteVisibility() {
+    try {
+        // récupérer les pays sélectionnés
+        var pays = (gfxVal(type_pays) || '')
+            .split(';')
+            .map(p => p.trim().toLowerCase())
+            .filter(Boolean);
+
+        // normaliser schengen
+        var schengenLower = schengenEtAssimiles.map(p => p.toLowerCase());
+
+        // montrer le type d'activité si AU MOINS un pays n’est pas dans Schengen
+        var horsSchengen = pays.some(p => !schengenLower.includes(p));
+
+        if (horsSchengen) {
+            $('#ligneTypeActivite').show();
+        } else {
+            $('#ligneTypeActivite').hide();
+            try { gfxVal('CYU.LST.TYPE_ACTIVITE', ''); } catch(e) {}
+        }
+    } catch(e) {
+        console.log('updateTypeActiviteVisibility error:', e);
+    }
+}
+
+
+
+function updateMissionAutreVisibility() {
+    try {
+        var val = (gfxVal(type_activite) || '').toString().toLowerCase().trim();
+        // on accepte "autre" partout dans la chaîne
+        if (val.indexOf('autre') !== -1) {
+            $('#ligneActiviteAutre').show();
+        } else {
+            $('#ligneActiviteAutre').hide();
+            try { gfxVal('CYU.ALP.MISSION_AUTRE', ''); } catch(e) {}
+        }
+    } catch(e) { 
+        console.log('updateMissionAutreVisibility error:', e); 
+    }
+}
+
+
+// Flag global pour le type de demandeur
+var statutTypeDemandeur = false;
+
+function handleTypePersonnel(personnel) {
+    personnel = (personnel || '').toLowerCase().trim();
+
+    var $ligneType = $('#ligneTypePersonnel');
+    var $ligneMission = $('#ligneIdentifierMissionnaire');
+    var $sectionCharge = $('#sectionChargeVoyages');
+
+    if (personnel === 'missionnaire' || personnel === '') {
+        $ligneType.hide();
+        $ligneMission.hide();
+        statutTypeDemandeur = false;
+        $sectionCharge.hide();
+    } else if (personnel === 'chargé de voyages' || personnel === 'charge de voyages') {
+        $ligneType.show();
+        $ligneMission.show();
+        statutTypeDemandeur = true;
+        $sectionCharge.show();
+    } else {
+        $ligneType.hide();
+        $ligneMission.hide();
+        statutTypeDemandeur = false;
+        $sectionCharge.hide();
+    }
+
+    appliquerVisibiliteChargeVoyages();
+}
+
+function updateTypePersonnalVisibility() {
+    try {
+        var personnel = $('#DFAT001A000000A5000000000000000000000000-radio input[type="radio"]:checked').val();
+        handleTypePersonnel(personnel);
+    } catch(e) {
+        console.log('updateTypePersonnalVisibility error:', e);
+    }
+}
+
+function initTypeDemandeurUI() {
+    if (window._typeDemandeurInit) {
+        updateTypePersonnalVisibility();
+        return;
+    }
+
+    (function waitRadios() {
+        var $radios = $('#DFAT001A000000A5000000000000000000000000-radio input[type="radio"]');
+        if ($radios.length) {
+            window._typeDemandeurInit = true;
+            $radios.off('change.typeDem').on('change.typeDem', function() {
+                console.log('[TypeDemandeur] radio cliqué:', $(this).val());
+                handleTypePersonnel($(this).val());
+            });
+            updateTypePersonnalVisibility();
+        } else {
+            setTimeout(waitRadios, 50);
+        }
+    })();
+}
+
+function appliquerVisibiliteChargeVoyages() {
+    console.log('[appliquerVisibiliteChargeVoyages] statutTypeDemandeur =', statutTypeDemandeur);
+    var $sec = $('#sectionChargeVoyages');
+    console.log('[appliquerVisibiliteChargeVoyages] section trouvée:', $sec.length);
+    
+    if (statutTypeDemandeur) {
+        // Afficher la section
+        $sec.show();
+        var $parent = $sec.closest('.g-form-section');
+        if ($parent.length) {
+            $parent.show();
+            console.log('[appliquerVisibiliteChargeVoyages] parent container affiché');
+        }
+        console.log('[appliquerVisibiliteChargeVoyages] ✅ section affichée');
+    } else {
+        // Masquer la section
+        $sec.hide();
+        console.log('[appliquerVisibiliteChargeVoyages] ❌ section masquée');
+    }
+}
+
+
+function verifierDateDepartEtAfficherLignes() {
+    var dateDepartStr = gfxVal('CYU.DAT.DATE_DEPART');
+
+    if (!dateDepartStr) {
+        $('#x74b292be1eb0441d8a3f65b8c7b34e33').hide();
+        $('#ligneJustifRetard').hide();
+        return;
+    }
+
+    // Parse JJ/MM/AAAA
+    var parts = dateDepartStr.split('/');
+    if (parts.length !== 3) {
+        $('#x74b292be1eb0441d8a3f65b8c7b34e33').hide();
+        $('#ligneJustifRetard').hide();
+        return;
+    }
+
+    var jour = parseInt(parts[0], 10);
+    var mois = parseInt(parts[1], 10) - 1; // mois commence à 0
+    var annee = parseInt(parts[2], 10);
+
+    var dateDepart = new Date(annee, mois, jour);
+    if (isNaN(dateDepart.getTime())) {
+        $('#x74b292be1eb0441d8a3f65b8c7b34e33').hide();
+        $('#ligneJustifRetard').hide();
+        return;
+    }
+
+    var aujourdHui = new Date();
+    aujourdHui.setHours(0,0,0,0);
+    dateDepart.setHours(0,0,0,0);
+
+    if (dateDepart < aujourdHui) {
+        $('#x74b292be1eb0441d8a3f65b8c7b34e33').show();
+        $('#ligneJustifRetard').show();
+    } else {
+        $('#x74b292be1eb0441d8a3f65b8c7b34e33').hide();
+        $('#ligneJustifRetard').hide();
+    }
+}
+
+
+function handleAutreCheckbox(checkboxId, lineId) {
+    var $cb = $('#' + checkboxId);
+    var $line = $('#' + lineId);
+
+    if (!$cb.length || !$line.length) {
+        return;
+    }
+
+    if ($cb.is(':checked')) {
+        $line.show();
+    } else {
+        $line.hide();
+    }
+}
+
+function updateAutresCheckboxesVisibility() {
+    handleAutreCheckbox('DFAT001A000000BE000000000000000000000000-28', 'autresChargesAutreOrganisme');
+    handleAutreCheckbox('DFAT001A000000BD000000000000000000000000-25', 'autresPrisesEnChargeCYU');
+    handleAutreCheckbox('DFAT001A000000B9000000000000000000000000-20', 'ligneAutresFraisAnnexes');
+}
+
+var autresCheckboxIds = [
+    'DFAT001A000000BE000000000000000000000000-28',
+    'DFAT001A000000BD000000000000000000000000-25',
+    'DFAT001A000000B9000000000000000000000000-20'
+];
+
+function initAutresCheckboxes() {
+    if (window._autresInit) {
+        updateAutresCheckboxesVisibility();
+        return;
+    }
+
+    (function waitAutres() {
+        var missing = autresCheckboxIds.filter(function(id) { return !$('#' + id).length; });
+        if (missing.length) {
+            setTimeout(waitAutres, 50);
+            return;
+        }
+
+        window._autresInit = true;
+        autresCheckboxIds.forEach(function(cbId) {
+            $('#' + cbId).off('change.autres').on('change.autres', function() {
+                updateAutresCheckboxesVisibility();
+            });
+        });
+        updateAutresCheckboxesVisibility();
+    })();
+}
+
+
+
+
+// Attacher le listener directement sur l'input date (id connu), fallback sur le name
+(function(){
+    var dateDepartInputId = 'DFAT001A00000083000000000000000000000000';
+    var $direct = $('#' + dateDepartInputId);
+    if ($direct.length) {
+        $direct.on('change input', verifierDateDepartEtAfficherLignes);
+    } else {
+        $('[name="CYU.DAT.DATE_DEPART"]').on('change input', verifierDateDepartEtAfficherLignes);
+    }
+})();
+
+
+
+
+
+// Charge les données utilisateur selon le type de demandeur sélectionné
+function chargerDonneesSelonTypeDemandeur() {
+    try {
+        var typeDem = (gfxVal('CYU.LST.TYPE_DEMANDEUR') || '').toString().toLowerCase().trim();
+
+        // cas Missionnaire -> données de l'utilisateur connecté
+        if (typeDem === 'missionnaire' || typeDem === '') {
+            var uid = ($('#userid').val && $('#userid').val()) || gfxVal('CYU.USERID') || '';
+            if (!uid) { console.log('chargerDonnees: userid introuvable'); return; }
+            // appel serveur asynchrone
+            setTimeout(function() {
+                form_runScript({
+                    script: 'CYU.mission_etranger.server.common',
+                    'function': 'getUserData',
+                    data: { userId: uid },
+                    callback: function(result) {
+                        try {
+                            var jResult = JSON.parse(result);
+                            if (jResult.result == 'ok') {
+                                gfxVal(nom, jResult.lastName);
+                                gfxVal(prenom, jResult.firstName);
+                                if (!gfxVal(tel)) gfxVal(tel, jResult.phone);
+                                if (!gfxVal(courriel)) gfxVal(courriel, jResult.email);
+                            } else {
+                                console.log('getUserData nok:', jResult.reason);
+                            }
+                        } catch (e) { console.log('chargerDonnees getUserData callback error', e); }
+                    }
+                });
+            }, 0);
+
+            return;
+        }
+
+        // cas Mandataire / Chargé de voyages -> utiliser la valeur du champ missionnaire
+        if (typeDem.indexOf('charg') !== -1 || typeDem.indexOf('mandat') !== -1) {
+            var missionnaireText = $('#DFAT001A000000AA000000000000000000000000').val() || gfxVal('CYU.TXT.MISSIONNAIRE') || '';
+            missionnaireText = (missionnaireText || '').toString().trim();
+            if (!missionnaireText) { console.log('chargerDonnees: champ missionnaire vide'); return; }
+
+            // demander au serveur de résoudre le nom -> userId (ou ldapUser)
+            setTimeout(function() {
+                form_runScript({
+                    script: 'CYU.mission_etranger.server.common',
+                    'function': 'resolveUserId',
+                    data: { missionnaire: missionnaireText },
+                    callback: function(res) {
+                        try {
+                            var jr = JSON.parse(res);
+                            if (jr.result == 'ok') {
+                                if (jr.userId) {
+                                    // récupérer les détails si on a un userId siatel
+                                    form_runScript({
+                                        script: 'CYU.mission_etranger.server.common',
+                                        'function': 'getUserData',
+                                        data: { userId: jr.userId },
+                                        callback: function(r2) {
+                                            try {
+                                                var j2 = JSON.parse(r2);
+                                                if (j2.result == 'ok') {
+                                                    gfxVal(nom, j2.lastName);
+                                                    gfxVal(prenom, j2.firstName);
+                                                    if (!gfxVal(tel)) gfxVal(tel, j2.phone);
+                                                    if (!gfxVal(courriel)) gfxVal(courriel, j2.email);
+                                                } else {
+                                                    form_displayAlert({ type: 'error', title: 'Erreur', message: j2.reason });
+                                                }
+                                            } catch (e) { console.log('getUserData callback error', e); }
+                                        }
+                                    });
+                                } else if (jr.ldapUser) {
+                                    var lu = jr.ldapUser;
+                                    gfxVal(nom, lu.lastName || lu.sn || '');
+                                    gfxVal(prenom, lu.firstName || lu.givenName || '');
+                                    if (!gfxVal(tel)) gfxVal(tel, lu.phone || lu.telephoneNumber || '');
+                                    if (!gfxVal(courriel)) gfxVal(courriel, lu.email || lu.mail || '');
+                                } else {
+                                    form_displayAlert({ type: 'error', title: 'Utilisateur introuvable', message: 'Aucun utilisateur trouvé pour "' + missionnaireText + '"' });
+                                }
+                            } else {
+                                form_displayAlert({ type: 'error', title: 'Erreur résolution', message: jr.reason || 'Résolution impossible' });
+                            }
+                        } catch (e) { console.log('resolveUserId callback error', e); }
+                    }
+                });
+            }, 0);
+        }
+    } catch (e) { console.log('chargerDonneesSelonTypeDemandeur error', e); }
+}
+// Attacher l'écouteur sur le champ missionnaire (saisie libre) pour recharger les données lorsque nécessaire
+$('#DFAT001A000000AA000000000000000000000000').on('input change', function() {
+    console.log('Missionnaire saisi :', $(this).val());
+    var current = (gfxVal('CYU.LST.TYPE_DEMANDEUR') || '').toString().toLowerCase();
+    if (current.indexOf('charg') !== -1 || current.indexOf('mandat') !== -1) {
+        chargerDonneesSelonTypeDemandeur();
+    }
+});
+
+
+
+var handlers_updateUI = {
+    'DEMARRAGE': function() {
+        updatePaysEuropeFlag();
+        updateVisiteMedicaleVisibility();
+        updateTypeActiviteVisibility();
+        updateMissionAutreVisibility();
+        initTypeDemandeurUI();
+    },
+    'DECLARATION': function() {
+        appliquerVisibiliteChargeVoyages();
+        initAutresCheckboxes();
+
+        
+    }
+};
+
+
+function updateUI() {
+    try {
+        console.log('[updateUI] Mise à jour globale de l\'UI');
+        
+        // Gestion du flag Europe
+        updatePaysEuropeFlag();
+
+        // Gestion de la visibilité de la visite médicale
+        updateVisiteMedicaleVisibility();
+        // Gestion de la visibilité du type d'activité
+        updateTypeActiviteVisibility();
+
+        // Gestion de la visibilité de "activité autre"
+        updateMissionAutreVisibility();
+        
+        // Gestion de la visibilité type personnel + section charge voyages
+        updateTypePersonnalVisibility();
+        
+        // Vérifier les lignes de dates
+        verifierDateDepartEtAfficherLignes();
+        
+        // Appliquer la section charge voyages (pour les pages multiples)
+        appliquerVisibiliteChargeVoyages();
+        
+    } catch (e) {
+        console.log('updateUI error:', e);
+    }
+    applyTableStrip();
+}
+
+
+
+
+
+
+// Initialisation
+var initUI = {
+    'DEMARRAGE': function() {
+        try {
+        	
+        	
+        	 console.log("test jqery");
+            // 1️⃣ Cacher les lignes au chargement
+            $('#ligneVisiteMedicale').hide();
+            $('#ligneActiviteAutre').hide();
+            $('#ligneTypeActivite').hide();
+            $('#ligneTypePersonnel').hide();
+            $('#ligneIdentifierMissionnaire').hide();
+            $('#x74b292be1eb0441d8a3f65b8c7b34e33').hide();
+            $('#ligneJustifRetard').hide();
+
+            // 2️⃣ Initialiser l'UI correctement en fonction des valeurs actuelles
+            updateUI();
+            initTypeDemandeurUI();
+            initAutresCheckboxes();
+
+            // 3️⃣ Attacher les écouteurs pour tous les champs qui influencent l'UI
+            [type_pays, type_activite].forEach(function(attr) {
+                try {
+                    var ctrlId = gfxGetAttrIdByLabel(attr);
+                    var el = ctrlId ? document.getElementById(ctrlId) : null;
+
+                    if (el) {
+                        // Événements DOM natifs
+                        el.addEventListener('change', updateUI);
+                        el.addEventListener('input', updateUI);
+                        // jQuery/select2 : attacher sur l'élément réel
+                        $(el).on('change input select2:select select2:unselect', updateUI);
+                    } else {
+                        // Fallback : wrapper exposant data-gfx-attr ou data-attr
+                        var $alt = $('[data-gfx-attr="' + attr + '"], [data-attr="' + attr + '"]');
+                        if ($alt.length) {
+                            $alt.on('change input', updateUI);
+                        } else {
+                            console.log('initUI.DEMARRAGE: control not found for', attr, 'resolvedId=', ctrlId);
+                        }
+                    }
+                } catch (e) {
+                    console.log('initUI.DEMARRAGE attach error for', attr, e);
+                }
+            });
+
+            // 4️⃣ Attacher la mise à jour des données et visibilité pour le type de demandeur
+            var ctrlTypeDem = gfxGetAttrIdByLabel('CYU.LST.TYPE_DEMANDEUR');
+            var elTypeDem = document.getElementById(ctrlTypeDem);
+            if (elTypeDem) {
+                // Écouteurs combinés pour charger les données et mettre à jour la visibilité
+                elTypeDem.addEventListener('change', () => {
+    				chargerDonneesSelonTypeDemandeur();
+    				updateTypePersonnalVisibility();
+				});
+                
+                // Appliquer l'état initial
+                updateTypePersonnalVisibility();
+            }
+
+            // Charger les données si le champ TYPE_DEMANDEUR a déjà une valeur
+            if (gfxVal('CYU.LST.TYPE_DEMANDEUR')) {
+                chargerDonneesSelonTypeDemandeur();
+            }
+
+            // --- Attacher un handler léger pour 'Afficher document' sur la grille principale
+            try {
+                var ctrlDocsMain = form_getControl(gfxGetAttrIdByLabel('CYU.TAB.LISTE_DOCUMENTS'));
+                if (ctrlDocsMain) {
+                    try { console.log('Attaching minimal view-handler for DEMARRAGE documents grid', { ctrl: ctrlDocsMain }); } catch(e) {}
+                    ctrlDocsMain.bindEvent('toolbarbuttonclicked', function(params) {
+                        try {
+                            if (params && params.id === 'cmdViewDocument') {
+                                // appeler le handler commun en contexte du contrôle
+                                documents_event_toolbarclicked.call(ctrlDocsMain, params);
+                            }
+                        } catch (hb) { console.log('DEMARRAGE documents toolbar handler error', hb); }
+                    });
+                }
+            } catch (attachErr) { console.log('attach DEMARRAGE documents handler failed:', attachErr); }
+
+            // --- Safety net : attacher explicitement aux ids fournis si présents
+            ['xc2ccc7480da047a8a5fce810bc841bd7','x42cedda3be254e8481e664624bd1dfa8'].forEach(function(kid) {
+                try {
+                    var kel = document.getElementById(kid);
+                    if (kel) {
+                        kel.addEventListener('change', updateUI);
+                        kel.addEventListener('input', updateUI);
+                        $(kel).on('change input select2:select select2:unselect', updateUI);
+                    }
+                } catch (e) { /* best-effort */ }
+            });
+
+        } catch (initErr) {
+            console.log('initUI.DEMARRAGE error:', initErr);
+        }
+    },
+
+
+
+
+
+'DECLARATION': function() {
+        (function waitSectionChargeVoyages(){
+            var $sec = $('#sectionChargeVoyages');
+            if ($sec.length) {
+                appliquerVisibiliteChargeVoyages();
+            } else {
+                setTimeout(waitSectionChargeVoyages, 50);
+            }
+        })();
+
+        initTypeDemandeurUI();
+        initAutresCheckboxes();
+
+
+        // controles et champs de saisie
+        var ctrlLocalisations = form_getControl(gfxGetAttrIdByLabel('CYU.TAB.LOCALISATION'));
+        ctrlLocalisations.bindEvent('toolbarbuttonclicked', localisation_event_toolbarclicked);
+
+        // attacher le toolbar handler pour la grille principale des documents
+        try {
+            var ctrlDocumentsMain = form_getControl(gfxGetAttrIdByLabel('CYU.TAB.LISTE_DOCUMENTS'));
+            if (ctrlDocumentsMain) {
+                ctrlDocumentsMain.bindEvent('toolbarbuttonclicked', documents_event_toolbarclicked);
+                try { ctrlDocumentsMain.bindEvent('rowChanged', function() { /* placeholder if needed */ }); } catch(e) {}
+            }
+        } catch(e) { console.log('attach main documents listeners failed: ' + e); }
+
+        // contrôle pour les localisations d'arrivée (lieu de mission)
+        try {
+            var ctrlLocalisationsArr = form_getControl(gfxGetAttrIdByLabel('CYU.TAB.LOCALISATION_ARR_LIEU_MISS'));
+            if (ctrlLocalisationsArr) {
+                ctrlLocalisationsArr.bindEvent('toolbarbuttonclicked', localisationArr_event_toolbarclicked);
+                // bind rowChanged if supported (keep behavior consistent)
+                try { ctrlLocalisationsArr.bindEvent('rowChanged', function() { /* no-op for now */ }); } catch(e) {}
+            }
+        } catch(e) { console.log('attach localisationArr listeners failed: ' + e); }
+
+        
+        // attacher MutationObserver fallback sur le DOM du contrôle localisation
+        try {
+            var locId = gfxGetAttrIdByLabel('CYU.TAB.LOCALISATION');
+            var $loc = $('#' + locId);
+            if ($loc.length && window.MutationObserver) {
+                if (!window._locObserver) {
+                    var obsLoc = new MutationObserver(function() { setTimeout(updatePaysEuropeFlag, 50); });
+                    obsLoc.observe($loc[0], { childList: true, subtree: true, attributes: true });
+                    window._locObserver = obsLoc;
+                }
+            }
+            // observer pour la grille des localisations d'arrivée
+            try {
+                var locArrId = gfxGetAttrIdByLabel('CYU.TAB.LOCALISATION_ARR_LIEU_MISS');
+                var $locArr = $('#' + locArrId);
+                if ($locArr.length && window.MutationObserver) {
+                    if (!window._locArrObserver) {
+                        var obsLocArr = new MutationObserver(function() { /* placeholder: could trigger UI updates */ });
+                        obsLocArr.observe($locArr[0], { childList: true, subtree: true, attributes: true });
+                        window._locArrObserver = obsLocArr;
+                    }
+                }
+            } catch (moe2) { console.log('localisationArr observer attach failed: ' + moe2); }
+        } catch (moe) { console.log('localisation observer attach failed: ' + moe); }
+
+    
+         // Utilise la fonction centralisée pour charger les données selon le type de demandeur
+        try { chargerDonneesSelonTypeDemandeur(); } catch(e) { console.log('appel chargerDonneesSelonTypeDemandeur failed', e); }
+        
+        form_runScript({
+            script: 'CYU.mission_etranger.server.common',
+            'function': 'queryLaboratoires',
+            data: {},
+            callback: function(result) {
+                var jResult = JSON.parse(result);
+
+                console.log(jResult);
+
+                var ctrlLaboratoires = form_newControl(
+                    gfxGetAttrIdByLabel('CYU.ALP.LABORATOIRE'),
+                    'list', {
+                        source: {
+                            values: jResult
+                        }
+                    }
+                );
+                console.log(ctrlLaboratoires.options);
+            }
+        });
+        
+
+
+
+        // --- AJOUT : activer 'Suivant' et attacher listeners sur champs requis ---
+        try {
+            // évaluer et appliquer l'état initial
+            var ok = DECLARATION_checkData();
+            try { form_setCustomButtonEnabled('next', ok); } catch (e) { console.log('form_setCustomButtonEnabled unavailable: ' + e); }
+
+            var watch = [
+                laboratoire, tel, courriel, date_depart, date_retour,
+                'CYU.TAB.LOCALISATION', 'CYU.LST.PRECISION',
+                nom_institution, adresse_mission, 'CYU.TAB.HEBERGEMENTS'
+            ];
+
+            watch.forEach(function(attr) {
+                try {
+                    var id = gfxGetAttrIdByLabel(attr);
+                    if (id && $('#' + id).length) {
+                        $('#' + id).off('.declWatch').on('change.declWatch input.declWatch', function() {
+                            var ok2 = DECLARATION_checkData();
+                            try { form_setCustomButtonEnabled('next', ok2); } catch (e) {}
+                            // fallback DOM : lever le disabled si nécessaire
+                            var $btn = $('button:contains("Suivant")').filter(function() { return $(this).is(':visible'); });
+                            if ($btn.length) {
+                                if (ok2) $btn.prop('disabled', false).removeClass('disabled').attr('aria-disabled', 'false');
+                                else $btn.prop('disabled', true).addClass('disabled').attr('aria-disabled', 'true');
+                            }
+                        });
+
+                        // observer DOM pour widgets custom
+                        if (window.MutationObserver && !window._declObservers) window._declObservers = {};
+                        if (window.MutationObserver && !window._declObservers[id]) {
+                            var obs = new MutationObserver(function() {
+                                setTimeout(function() {
+                                    var ok3 = DECLARATION_checkData();
+                                    try { form_setCustomButtonEnabled('next', ok3); } catch (e) {}
+                                    var $btn2 = $('button:contains("Suivant")').filter(function() { return $(this).is(':visible'); });
+                                    if ($btn2.length && ok3) $btn2.prop('disabled', false).removeClass('disabled').attr('aria-disabled', 'false');
+                                }, 50);
+                            });
+                            var el = document.getElementById(id);
+                            if (el) {
+                                obs.observe(el, { childList: true, subtree: true, attributes: true });
+                                window._declObservers[id] = obs;
+                            }
+                        }
+                    }
+                } catch (e) { console.log('watch attach failed for ' + attr + ' : ' + e); }
+            });
+        } catch (e) { console.log('Init DECLARATION listeners error: ' + e); }
+        // --- fin ajout ---
+    },
+
+    'VALIDATION2': function() {},
+    'DIRECTION2': function() {},
+    'PRESIDENCE2': function() {}
+};
+
+
+
+
+// ==========================
+// FONCTION applyTableStrip
+// ==========================
+function applyTableStrip() {
+    $('.g-form-section').find('table.g-form-elements').each(function(i1, e1) {
+        $(e1).find('tr:visible').each(function(i2, e2) {
+            $(e2).removeClass('affichage_h2_alternatif');
+            $(e2).addClass((i2 % 2 == 0) ? '' : 'affichage_h2_alternatif');
+        });
+    });
+}
+
+
+// ==========================
+// FONCTION validateDateRetour
+// ========================== 
+function validateDateRetour() {
+    var dtStart = moment(gfxVal(date_depart), 'DD/MM/YYYY').valueOf();
+    var dtEnd = moment(gfxVal(date_retour), 'DD/MM/YYYY').valueOf();
+    return (dtEnd >= dtStart);
+}
+
+
+// ==========================
+// accueil delegation
+// ==========================
+var initUI_AD = {
+    'DEMANDEUR': function() {
+        var ctrlDelegations = form_getControl(gfxGetAttrIdByLabel('CYU.TAB.PARTICIPANTS[ACCUEIL_DELEGATION]'));
+        ctrlDelegations.bindEvent('toolbarbuttonclicked', delegation_event_toolbarclicked);
+
+        var ctrlDocuments = form_getControl(gfxGetAttrIdByLabel('CYU.TAB.LISTE_DOCUMENTS[ACCUEIL_DELEGATION]'));
+        ctrlDocuments.bindEvent('toolbarbuttonclicked', documents_event_toolbarclicked_AD);
+    },
+
+    'VALIDATION FSD': function() {},
+
+    'VALIDATION PRESIDENCE/COM': function() {},
+
+    'COMPLEMENT': function() {
+        var ctrlDelegations = form_getControl(gfxGetAttrIdByLabel('CYU.TAB.PARTICIPANTS[ACCUEIL_DELEGATION]'));
+        ctrlDelegations.bindEvent('toolbarbuttonclicked', delegation_event_toolbarclicked);
+
+        var ctrlDocuments = form_getControl(gfxGetAttrIdByLabel('CYU.TAB.LISTE_DOCUMENTS[ACCUEIL_DELEGATION]'));
+        ctrlDocuments.bindEvent('toolbarbuttonclicked', documents_event_toolbarclicked_AD);
+    },
+
+    'LECTURE': function() {},
+    'FINALE': function() {}
+};
+
+
+// ==========================
+// accueil manifestation scientifique
+// ==========================
+var initUI_MS = {
+    'REFERENT': function() {
+        var ctrlDocuments = form_getControl(gfxGetAttrIdByLabel('CYU.TAB.DOCUMENTS_[MANIFESTATION]'));
+        ctrlDocuments.bindEvent('toolbarbuttonclicked', documents_event_toolbarclicked_MS);
+    },
+
+    'FSD[MANIFESTATION]': function() {},
+
+    'PRESIDENCE/COM[MANIFESTATION]': function() {},
+
+    'COMPLEMENT[MANIFESTATION]': function() {
+        var ctrlDocuments = form_getControl(gfxGetAttrIdByLabel('CYU.TAB.DOCUMENTS_[MANIFESTATION]'));
+        ctrlDocuments.bindEvent('toolbarbuttonclicked', documents_event_toolbarclicked_MS);
+    },
+
+    'LECTURE[MANIFESTATION]': function() {},
+    'FINALE[MANIFESTATION]': function() {}
+};
+
+
+
+

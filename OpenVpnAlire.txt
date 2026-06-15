@@ -1,0 +1,18 @@
+
+L'installation du VPN s'est bien deroulée
+------------------------------------------
+
+Pour la Documentation complète aller sur la page:
+https://wiki.dnum.cyu.fr/bin/view/Documentation%20publique/Connexion%20VPN
+
+Résumé de la documentation 
+1- Si vous avez déjà téléchargé votre profil VPN double-cliquez dessus 
+2- Sinon allez sur le site https://vpn-personnels.cyu.fr/
+3- Connectez vous avec vos identifiants MonUCP
+4- Selectionnez l'onglet VPN à gauche
+5- Allez sur VPN configuration/SSL VPN configuration
+6- CLiquez sur le deuxiéme "Download for Windows,macOS,Linux" au dessus de "Use with OpenVPN Connect v3 clients"
+7- Double cliquez sur le fichier téléchargé ("votrelogin"_ssl_vpn_config.ovpn)
+8- Utilisez OpenVPNConnect
+
+Le Service CIPRO

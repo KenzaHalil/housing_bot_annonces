@@ -1,0 +1,46 @@
+form_runScript({
+            script: 'CYU.mission_etranger.server.common',
+            'function': 'getUserData',
+            data: {
+                'userId': $('#userid').val()
+            },
+            callback: function(result) {
+                var jResult = JSON.parse(result);
+                if (jResult.result == 'ok') {
+                    gfxVal(nom, jResult.lastName);
+                    gfxVal(prenom, jResult.firstName);
+                    if (!gfxVal(tel)) {
+                        gfxVal(tel, jResult.phone);
+                    }
+                    if (!gfxVal(courriel)) {
+                        gfxVal(courriel, jResult.email);
+                    }
+                } else {
+                    form_displayAlert({
+                        type: 'error',
+                        title: 'Les détails de l\'utilisateur ne peuvent pas être récupérées',
+                        message: jResult.reason
+                    });
+                }
+            }
+        });
+        form_runScript({
+            script: 'CYU.mission_etranger.server.common',
+            'function': 'queryLaboratoires',
+            data: {},
+            callback: function(result) {
+                var jResult = JSON.parse(result);
+
+                console.log(jResult);
+
+                var ctrlLaboratoires = form_newControl(
+                    gfxGetAttrIdByLabel('CYU.ALP.LABORATOIRE'),
+                    'list', {
+                        source: {
+                            values: jResult
+                        }
+                    }
+                );
+                console.log(ctrlLaboratoires.options);
+            }
+        });
